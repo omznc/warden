@@ -373,8 +373,10 @@ checkout_reset() {
 	echo "the checkout $1 is broken; clone it again" >&2
 	rm -rf "$1" && checkout_sync "$@"
 }
+# Lock a new clone at once. A run can exit before agent_prepare, and the agent cannot enter
+# the directories of the runner group. Then each later agent_reclaim fails.
 checkout_sync() {
-	{ [[ -d $1/.git ]] || gh repo clone "$2" "$1"; } >&2 &&
+	{ [[ -d $1/.git ]] || { gh repo clone "$2" "$1" && lock_checkout "$1"; }; } >&2 &&
 		gitc -C "$1" fetch -q origin >&2 && gitc -C "$1" checkout -q -f --detach "origin/$3" >&2
 }
 

@@ -117,4 +117,17 @@ mkdir -p "$W/p/.git/objects/5f" && chown -R runner:runner "$W/p/.git" && chmod 7
 check "the unlock skips a .git that the agent cannot enter" unlock "$W/p"
 check "the runner cannot run another command as the agent" bash -c "! runuser -u runner -- sudo -n -u agent /bin/true"
 
+echo "== A new clone, then a run that stops before agent_prepare"
+rm -rf "$W/p" "$t/origin"
+git init -q "$t/origin" && mkdir "$t/origin/sub" && echo x >"$t/origin/sub/f"
+git -C "$t/origin" add -A && git -C "$t/origin" -c user.name=t -c user.email=t@example.com commit -qm init
+git -C "$t/origin" branch -M main
+chown -R runner:runner "$t/origin"
+# shellcheck disable=SC2016 # $4 belongs to the stub gh, not to this shell.
+mkdir "$t/bin" && printf '#!/bin/sh\nexec git clone -q "%s" "$4"\n' "$t/origin" >"$t/bin/gh" && chmod 755 "$t/bin" "$t/bin/gh"
+clone() { as_runner env PATH="$t/bin:$PATH" STATE_ROOT="$S" WORK_ROOT="$W" bash -c "umask 027; source '$root/bin/lib.sh'; checkout_reset '$W/p' o/r main && chmod 0700 '$W/p'"; }
+check "the runner clones the checkout" clone
+check "the subdirectory of the clone has the group wardenwork" test "$(stat -c %G "$W/p/sub")" = wardenwork
+check "the next run unlocks the new clone" as_runner env STATE_ROOT="$S" WORK_ROOT="$W" bash -c "source '$root/bin/lib.sh'; agent_reclaim '$S/p/scout' '$W/p'"
+
 if ((fails == 0)); then echo "all passed"; else echo "$fails failed"; exit 1; fi

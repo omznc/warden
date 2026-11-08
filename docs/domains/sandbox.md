@@ -55,6 +55,7 @@ The runner calls `agent-unlock.sh <dir>` as the user `agent`. The script gives t
 - `agent_prepare <project> <state> <checkout>`: close `/state/<project>`, then grant the agent the scout directory and the checkout (without `.git`).
 - `agent_grant`, `agent_share`, `lock_checkout`: change the group and the modes. The runner changes only the files that it owns.
 - `agent_reclaim <state> <checkout>`: open the directories again and run the unlock. Call it before the runner changes or removes anything in them.
+- `checkout_sync` runs `lock_checkout` on a new clone at once. A run can stop before `agent_prepare` (for example `github-issues` with no open issues). Without the lock, the clone keeps the group `runner` with mode 750. The agent cannot enter it, and each later unlock fails.
 - `put_file <src> <dest>`: copy a file into a path that the agent can write. It removes the destination first, because the agent can leave a symlink or a directory there.
 - `ensure_file <file>`: make a regular file. It replaces a symlink or another entry.
 - These helpers are safe only while the agent does not run. `run-scout.sh` holds `checkout-<project>.lock` for the whole run. A different script (`submit-approved.sh`) writes in a scout directory or the checkout only while it holds that lock.
